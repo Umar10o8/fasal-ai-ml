@@ -60,6 +60,8 @@ interactive API page. Loading all three models takes about 30 seconds.
 | `PEST_CONF_THRESHOLD` | Lowest confidence a detection is reported at | `0.25` |
 | `PEST_IOU_THRESHOLD` | Overlap above which two boxes count as one insect | `0.45` |
 | `PEST_MAX_DET` | Most insects reported for one photo | `100` |
+| `LEAF_MIN_PLANT_FRACTION` | Disease scans: least share of leaf-coloured pixels before a photo is flagged as "probably not a leaf" | `0.20` |
+| `LEAF_MIN_TEXTURE` | Disease scans: least grey-level variation before a photo is flagged as flat or blank | `3.0` |
 
 ## Endpoints
 
@@ -155,7 +157,8 @@ curl -X POST http://localhost:8000/predict/disease -F "file=@leaf.jpg"
     { "disease": "Leaf Blast", "probability": 0.9731 },
     { "disease": "Brown Spot", "probability": 0.0142 },
     { "disease": "Narrow Brown Spot", "probability": 0.0061 }
-  ]
+  ],
+  "leaf_check": { "plant_fraction": 0.84, "texture": 41.2, "likely_leaf": true }
 }
 ```
 
@@ -243,6 +246,11 @@ and try again.
   districts.
 - **Rice disease:** rice only, and there is no "not a rice leaf" class, so any photo
   gets a disease name. The web app says so and treats confidence under 60% as a guess.
+  Each answer carries `leaf_check` (`plant_fraction`, `texture`, `likely_leaf`), two
+  simple picture measurements, not a trained model. It flags documents, screenshots and
+  blank or single-colour frames, and the web app then warns that the photo may not be a
+  leaf. It does not flag other plants or an insect sitting on a leaf, and its thresholds
+  were set without a set of real rice leaf photos, so check them against your own.
 - **Rice pest:** recall is 0.69, so about three insects in ten are missed, and the
   training photos are mostly close-ups: a wide shot of a field finds little.
 - No automated tests in this repository.

@@ -19,6 +19,38 @@ CLASSES_PATH = MODELS_DIR / "rice_disease_classes.json"
 IMG_SIZE = (300, 300)
 
 
+# A picture counts as "probably not a leaf" when it has very little plant colour or is
+# almost one flat colour. These are simple picture checks, not a trained model: they
+# catch documents, screenshots, blank or blurred frames, not every non-leaf photo.
+LEAF_MIN_PLANT_FRACTION = float(os.getenv("LEAF_MIN_PLANT_FRACTION", "0.20"))
+LEAF_MIN_TEXTURE = float(os.getenv("LEAF_MIN_TEXTURE", "3.0"))
+
+
+def leaf_check(image):
+    """`image` is an RGB PIL image. Returns { plant_fraction, texture, likely_leaf }.
+
+    plant_fraction: share of pixels whose colour is that of living or diseased leaf
+    tissue (green through yellow to brown, with some saturation and brightness).
+    texture: standard deviation of the grey picture, 0 for a single flat colour.
+    """
+    import numpy as np
+    from PIL import Image
+
+    small = image.resize((128, 128), Image.BILINEAR)
+    hsv = np.asarray(small.convert("HSV"), dtype="float32")
+    hue = hsv[..., 0] * (360.0 / 255.0)
+    saturation = hsv[..., 1] / 255.0
+    value = hsv[..., 2] / 255.0
+    plant = (hue >= 15) & (hue <= 170) & (saturation >= 0.18) & (value >= 0.15)
+    plant_fraction = float(plant.mean())
+    texture = float(np.asarray(small.convert("L"), dtype="float32").std())
+    return {
+        "plant_fraction": round(plant_fraction, 3),
+        "texture": round(texture, 2),
+        "likely_leaf": plant_fraction >= LEAF_MIN_PLANT_FRACTION and texture >= LEAF_MIN_TEXTURE,
+    }
+
+
 class DiseaseModel:
     def __init__(self):
         os.environ.setdefault("KERAS_BACKEND", "torch")
@@ -45,4 +77,9 @@ class DiseaseModel:
 
         order = probabilities.argsort()[::-1][:3]
         top3 = [{"disease": self.classes[i], "probability": round(float(probabilities[i]), 4)} for i in order]
-        return {"predicted_disease": top3[0]["disease"], "confidence": top3[0]["probability"], "top3": top3}
+        return {
+            "predicted_disease": top3[0]["disease"],
+            "confidence": top3[0]["probability"],
+            "top3": top3,
+            "leaf_check": leaf_check(image),
+        }
