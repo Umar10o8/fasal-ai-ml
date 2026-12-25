@@ -17,9 +17,10 @@ NODE_BACKEND_URL = os.getenv("NODE_BACKEND_URL", "http://localhost:5000")
 ALL_MODELS = ("fertilizer", "disease", "pest")
 # Which models this instance serves, e.g. MODELS=fertilizer on a host too small for the two
 # vision models (they need the packages in requirements-vision.txt and about 2 GB of memory).
-ENABLED = tuple(
+MODELS_SET = bool(os.getenv("MODELS", "").strip())
+ENABLED = {
     name.strip().lower() for name in os.getenv("MODELS", ",".join(ALL_MODELS)).split(",") if name.strip()
-)
+}
 
 state = {"model": None, "categories": {}, "disease": None, "pest": None, "errors": {}}
 
@@ -65,6 +66,14 @@ async def lifespan(app: FastAPI):
             continue
         try:
             LOADERS[name]()
+        except ImportError as exc:
+            if MODELS_SET:
+                state["errors"][name] = f"{type(exc).__name__}: {exc}"
+            else:
+                # MODELS was not set and this model's packages (requirements-vision.txt)
+                # are not installed: treat it as switched off, not as a failure, so a
+                # small host that only installs requirements.txt still reports healthy.
+                ENABLED.discard(name)
         except Exception as exc:
             state["errors"][name] = f"{type(exc).__name__}: {exc}"
     yield
