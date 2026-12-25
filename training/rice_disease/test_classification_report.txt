@@ -1,0 +1,24 @@
+                    precision    recall  f1-score   support
+
+  Bacterial Blight     0.9774    0.9673    0.9723       581
+  Bacterial Streak     0.8000    1.0000    0.8889        16
+           Bakanae     0.9375    1.0000    0.9677        15
+        Brown Spot     0.9816    0.9289    0.9545       633
+        False Smut     1.0000    1.0000    1.0000        16
+Grassy Stunt Virus     1.0000    0.9333    0.9655        15
+           Healthy     0.8776    0.9707    0.9218       443
+             Hispa     0.9175    0.8705    0.8934       332
+        Leaf Blast     0.9384    0.8874    0.9122       515
+        Leaf Scald     0.9769    0.9819    0.9794       387
+         Leaf Smut     0.8675    1.0000    0.9290       144
+ Narrow Brown Spot     0.9204    0.9888    0.9534       269
+        Neck Blast     1.0000    1.0000    1.0000       150
+Ragged Stunt Virus     1.0000    1.0000    1.0000        15
+     Sheath Blight     0.9785    0.9579    0.9681        95
+        Sheath Rot     0.8750    0.4667    0.6087        15
+          Stem Rot     1.0000    0.9333    0.9655        15
+            Tungro     1.0000    1.0000    1.0000       485
+
+          accuracy                         0.9512      4141
+         macro avg     0.9471    0.9382    0.9378      4141
+      weighted avg     0.9528    0.9512    0.9510      4141

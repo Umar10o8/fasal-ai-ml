@@ -1,0 +1,36 @@
+# Rice Pest Object Detection Dataset Configuration (27 Cleansed Classes)
+# Update `path` to your local dataset directory (or let train.py override it dynamically).
+path: ./dataset
+train: train/images
+val: val/images
+test: test/images
+
+nc: 27
+names:
+  0: Ostrinia furnacalis
+  1: Chilo suppressalis
+  2: Cnaphalocrocis medinalis
+  3: Scirpophaga incertulas
+  4: Spodoptera frugiperda
+  5: Spodoptera spp.
+  6: Sesamia inferens
+  7: Agrotis ipsilon
+  8: Anomala corpulenta
+  9: Holotrichia diomphalia
+  10: Hydrochara affinis
+  11: Gryllotalpidae
+  12: Sirthenea flavipes
+  13: Naranga aenescens
+  14: Jacobiasca formosana
+  15: Geometridae
+  16: copper-green chafer
+  17: Plutella xylostella
+  18: Spodoptera litura
+  19: Trichoptera
+  20: Trichoplusia ni
+  21: Agrotis segetum
+  22: Lymantriinae
+  23: Axylia putris
+  24: Athetis spp.
+  25: Helicoverpa armigera
+  26: Spodoptera exigua

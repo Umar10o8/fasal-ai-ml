@@ -1,0 +1,20 @@
+{
+    "Bacterial Blight": 0,
+    "Bacterial Streak": 1,
+    "Bakanae": 2,
+    "Brown Spot": 3,
+    "False Smut": 4,
+    "Grassy Stunt Virus": 5,
+    "Healthy": 6,
+    "Hispa": 7,
+    "Leaf Blast": 8,
+    "Leaf Scald": 9,
+    "Leaf Smut": 10,
+    "Narrow Brown Spot": 11,
+    "Neck Blast": 12,
+    "Ragged Stunt Virus": 13,
+    "Sheath Blight": 14,
+    "Sheath Rot": 15,
+    "Stem Rot": 16,
+    "Tungro": 17
+}

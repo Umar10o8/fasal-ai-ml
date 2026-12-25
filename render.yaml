@@ -7,3 +7,8 @@ services:
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeploy: true
+    envVars:
+      # The free plan has 512 MB: enough for the fertilizer model only.
+      # The disease and pest models need about 2 GB; see README, "Deploying".
+      - key: MODELS
+        value: fertilizer

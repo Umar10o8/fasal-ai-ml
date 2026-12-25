@@ -4,16 +4,24 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.images import read_image
 from app.schemas import FertilizerInput
 
 MODEL_PATH = Path(__file__).parent / "models" / "fertilizer_rf_model.pkl"
 NODE_BACKEND_URL = os.getenv("NODE_BACKEND_URL", "http://localhost:5000")
 
-state = {"model": None, "categories": {}, "error": None}
+ALL_MODELS = ("fertilizer", "disease", "pest")
+# Which models this instance serves, e.g. MODELS=fertilizer on a host too small for the two
+# vision models (they need the packages in requirements-vision.txt and about 2 GB of memory).
+ENABLED = tuple(
+    name.strip().lower() for name in os.getenv("MODELS", ",".join(ALL_MODELS)).split(",") if name.strip()
+)
+
+state = {"model": None, "categories": {}, "disease": None, "pest": None, "errors": {}}
 
 
 def encoder_categories(model):
@@ -26,20 +34,45 @@ def encoder_categories(model):
     return categories
 
 
+def load_fertilizer():
+    model = joblib.load(MODEL_PATH)
+    state["categories"] = encoder_categories(model)
+    state["model"] = model
+
+
+def load_disease():
+    from app.disease import DiseaseModel
+
+    state["disease"] = DiseaseModel()
+
+
+def load_pest():
+    from app.pest import PestModel
+
+    state["pest"] = PestModel()
+
+
+LOADERS = {"fertilizer": load_fertilizer, "disease": load_disease, "pest": load_pest}
+STATE_KEY = {"fertilizer": "model", "disease": "disease", "pest": "pest"}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Load once at startup. If it fails the service still starts, so /health can say why.
-    try:
-        model = joblib.load(MODEL_PATH)
-        state["categories"] = encoder_categories(model)
-        state["model"] = model
-    except Exception as exc:
-        state["error"] = f"{type(exc).__name__}: {exc}"
+    # Load once at startup. A model that fails to load does not stop the others,
+    # and the service still starts, so /health can say why.
+    for name in ALL_MODELS:
+        if name not in ENABLED:
+            continue
+        try:
+            LOADERS[name]()
+        except Exception as exc:
+            state["errors"][name] = f"{type(exc).__name__}: {exc}"
     yield
-    state["model"] = None
+    for key in STATE_KEY.values():
+        state[key] = None
 
 
-app = FastAPI(title="Fasal.AI ML Service (internal)", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Fasal.AI ML Service (internal)", version="0.2.0", lifespan=lifespan)
 
 # Internal service: only the Node backend calls it.
 app.add_middleware(
@@ -52,11 +85,18 @@ app.add_middleware(
 
 @app.get("/health")
 def health():
-    loaded = state["model"] is not None
-    body = {"status": "ok" if loaded else "degraded", "fertilizer_model_loaded": loaded}
-    if state["error"]:
-        body["error"] = state["error"]
-    return JSONResponse(status_code=200 if loaded else 503, content=body)
+    loaded = {name: state[STATE_KEY[name]] is not None for name in ALL_MODELS}
+    # Healthy when every model this instance is meant to serve is loaded.
+    ok = all(loaded[name] for name in ENABLED)
+    body = {
+        "status": "ok" if ok else "degraded",
+        "models": {name: ("loaded" if loaded[name] else "disabled" if name not in ENABLED else "failed") for name in ALL_MODELS},
+        # Kept for clients written before the vision models were added.
+        "fertilizer_model_loaded": loaded["fertilizer"],
+    }
+    if state["errors"]:
+        body["errors"] = state["errors"]
+    return JSONResponse(status_code=200 if ok else 503, content=body)
 
 
 @app.post("/predict/fertilizer")
@@ -90,6 +130,45 @@ def predict_fertilizer(data: FertilizerInput):
     top3 = [{"fertilizer": str(classes[i]), "probability": round(float(proba[i]), 3)} for i in top3_idx]
 
     return {"recommended_fertilizer": str(prediction), "top3": top3}
+
+
+# The two photo endpoints are plain `def`: FastAPI runs them in a worker thread,
+# so a slow prediction does not block /health.
+
+
+@app.post("/predict/disease")
+def predict_disease(file: UploadFile = File(...)):
+    """A photo of a rice leaf → the most likely of 18 classes (17 diseases and Healthy)."""
+    model = state["disease"]
+    if model is None:
+        raise HTTPException(status_code=503, detail="Disease model is not loaded")
+    image = read_image(file)
+    try:
+        return model.predict(image)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Prediction failed: {exc}") from exc
+
+
+@app.post("/predict/pest")
+def predict_pest(file: UploadFile = File(...)):
+    """A photo of insects on rice → every insect found, of 27 kinds, with its box."""
+    model = state["pest"]
+    if model is None:
+        raise HTTPException(status_code=503, detail="Pest model is not loaded")
+    image = read_image(file)
+    try:
+        return model.predict(image)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Prediction failed: {exc}") from exc
+
+
+@app.get("/classes")
+def classes():
+    """The class names each loaded vision model can return."""
+    return {
+        "disease": state["disease"].classes if state["disease"] else None,
+        "pest": state["pest"].classes if state["pest"] else None,
+    }
 
 
 if __name__ == "__main__":

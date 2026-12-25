@@ -1,0 +1,11 @@
+# Extra packages for the rice disease and rice pest models (MODELS includes disease or pest).
+# Install after requirements.txt. For a CPU-only server, take PyTorch from its CPU index,
+# which is about a tenth of the size of the default build:
+#   pip install -r requirements.txt
+#   pip install -r requirements-vision.txt --extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0
+torchvision==0.29.2
+keras==3.16.0
+h5py==3.16.0
+ultralytics==8.4.257
+pi-heif==1.4.0
